@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+.kotlin/
+local.properties
+**/build/
+*.iml
+.DS_Store
+*.jks
+*.keystore
+*.apk
+*.aab
+__pycache__/
+# Исходные учебные материалы остаются на компьютере.
+/*.pdf
+/*.docx
