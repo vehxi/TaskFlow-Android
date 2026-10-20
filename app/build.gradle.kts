@@ -13,8 +13,11 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    testOptions.unitTests.all { it.useJUnitPlatform() }
 }
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.0.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.3")
 }
