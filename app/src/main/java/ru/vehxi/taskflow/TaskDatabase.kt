@@ -98,6 +98,48 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
             } }
     }
 
+    /** Отбор по доступу выполняется и для списка, и для запроса отдельной карточки. */
+    private fun query(user: User, id: Long? = null, filter: Filter? = null): List<Task> {
+        val where = mutableListOf("1=1")
+        val args = mutableListOf<String>()
+        if (!user.admin) {
+            where += "t.assignee_id=?"
+            args += user.id.toString()
+        }
+        if (id != null) {
+            where += "t.id=?"
+            args += id.toString()
+        }
+        if (filter != null) {
+            where += if (filter.history) "t.status='DONE'" else "t.status<>'DONE'"
+            filter.priority?.let { where += "t.priority=?"; args += it.name }
+            filter.tag?.let {
+                where += "EXISTS (SELECT 1 FROM task_tags x WHERE x.task_id=t.id AND x.tag=?)"
+                args += it
+            }
+        }
+        val sql = """SELECT t.id,t.title,t.description,t.priority,t.assignee_id,
+            u.name,t.status,t.completed_at,group_concat(g.tag, ',')
+            FROM tasks t JOIN users u ON u.id=t.assignee_id
+            LEFT JOIN task_tags g ON g.task_id=t.id
+            WHERE ${where.joinToString(" AND ")} GROUP BY t.id
+            ORDER BY t.completed_at DESC,t.id DESC"""
+        return readableDatabase.rawQuery(sql, args.toTypedArray()).use { rows -> buildList {
+            while (rows.moveToNext()) {
+                val fields = TaskInput(rows.getString(1), rows.getString(2), Priority.valueOf(rows.getString(3)),
+                    rows.getLong(4), parseTags(rows.getString(8).orEmpty()))
+                add(Task(rows.getLong(0), fields, rows.getString(5), Status.valueOf(rows.getString(6)),
+                    if (rows.isNull(7)) null else rows.getLong(7)))
+            }
+        } }
+    }
+
+    /** Активные или завершённые задачи с пересечением двух фильтров. */
+    fun tasks(user: User, filter: Filter) = query(user, filter = filter)
+
+    /** Чужая и несуществующая карточки дают одинаковый результат. */
+    fun task(user: User, id: Long) = query(user, id = id).singleOrNull()
+
     private fun TaskInput.values() = ContentValues().also {
         it.put("title", title.trim())
         it.put("description", description.trim())
