@@ -150,4 +150,46 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
     private fun writeTags(db: SQLiteDatabase, id: Long, tags: List<String>) {
         tags.forEach { tag -> db.execSQL("INSERT INTO task_tags(task_id, tag) VALUES (?,?)", arrayOf<Any>(id, tag)) }
     }
+
+    /** Сохраняет задачу и весь набор её тегов атомарно. */
+    fun save(user: User, id: Long?, input: TaskInput): Long {
+        require(user.admin) { "Требуются права администратора" }
+        input.validate()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            require(executors(user).any { it.id == input.assigneeId }) { "Выберите исполнителя" }
+            val key = if (id == null) db.insertOrThrow("tasks", null, input.values()) else {
+                val args = arrayOf(id.toString())
+                require(db.update("tasks", input.values(), "id=? AND status<>'DONE'", args) == 1) {
+                    "Редактирование недоступно"
+                }
+                db.delete("task_tags", "task_id=?", args)
+                id
+            }
+            writeTags(db, key, input.tags)
+            db.setTransactionSuccessful()
+            return key
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Условие UPDATE защищает от повторного нажатия и изменения чужой задачи. */
+    fun advance(user: User, task: Task) {
+        val next = requireNotNull(task.status.next()) { "Задача уже завершена" }
+        val values = ContentValues().apply {
+            put("status", next.name)
+            if (next == Status.DONE) put("completed_at", System.currentTimeMillis())
+        }
+        val args = mutableListOf(task.id.toString(), task.status.name)
+        var where = "id=? AND status=?"
+        if (!user.admin) {
+            where += " AND assignee_id=?"
+            args += user.id.toString()
+        }
+        require(writableDatabase.update("tasks", values, where, args.toTypedArray()) == 1) {
+            "Не удалось изменить статус. Откройте задачу заново."
+        }
+    }
 }
