@@ -2,6 +2,7 @@
     <application android:name=".TaskFlow" android:allowBackup="false" android:label="TaskFlow"
         android:icon="@drawable/taskflow" android:theme="@style/Theme.TaskFlow"
         android:supportsRtl="true">
+        <activity android:name=".TaskActivity" android:exported="false" />
         <activity android:name=".HomeActivity" android:exported="false" />
         <activity android:name=".LoginActivity" android:exported="true">
             <intent-filter>

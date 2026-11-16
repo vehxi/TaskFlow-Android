@@ -150,6 +150,7 @@ class HomeActivity : Screen() {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }, weight = 1f)
+        title.place(ImageView(context).apply { setImageResource(R.drawable.arrow) }, left = 6)
         place(title, 10)
         val details = listOfNotNull(
             if (user.admin) task.assignee else null,
@@ -160,6 +161,9 @@ class HomeActivity : Screen() {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }, 9)
+        setOnClickListener {
+            startActivity(Intent(this@HomeActivity, TaskActivity::class.java).putExtra("id", task.id))
+        }
     }
 
     private fun profile() {
