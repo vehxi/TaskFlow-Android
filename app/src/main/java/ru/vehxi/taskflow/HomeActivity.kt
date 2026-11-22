@@ -80,6 +80,9 @@ class HomeActivity : Screen() {
 
         val header = row()
         header.place(heading(tab.title), weight = 1f)
+        if (user.admin && tab == Tab.TASKS) {
+            header.place(action("+  Создать") { startActivity(Intent(this, EditorActivity::class.java)) })
+        }
         body.place(header, 24)
         val history = tab == Tab.HISTORY
         val filter = Filter(history, priority, tag)
@@ -172,6 +175,10 @@ class HomeActivity : Screen() {
         body.place(label(if (user.admin) "Администратор" else "Исполнитель", color = muted), 6)
         body.place(label("Логин", 13, color = muted), 22)
         body.place(label(user.login, 17, true), 5)
+        if (user.admin) {
+            body.place(action("Создать задачу") { startActivity(Intent(this, EditorActivity::class.java)) }, 28)
+            body.place(label("Чтобы изменить задачу или назначить другого исполнителя, откройте её в списке задач.", 14, color = muted), 12)
+        }
         body.place(action("Выйти", false) { signOut() }, 24)
     }
 }

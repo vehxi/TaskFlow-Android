@@ -57,6 +57,9 @@ class TaskActivity : Screen() {
                     } else refresh()
                 }
             }, 28)
+            if (actor.admin) body.place(action("Редактировать", false) {
+                startActivity(Intent(this, EditorActivity::class.java).putExtra("id", id))
+            }, 10)
         }
     }
 
