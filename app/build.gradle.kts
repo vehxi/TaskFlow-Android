@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.dokka") version "2.3.0"
 }
 
 android {
