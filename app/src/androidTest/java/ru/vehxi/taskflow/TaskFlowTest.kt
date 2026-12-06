@@ -50,6 +50,66 @@ class TaskFlowTest {
         device.waitForIdle()
     }
 
+    private fun login(name: String) {
+        fill("Логин", name)
+        fill("Пароль", "demo2026")
+        tap("Войти")
+        find(By.text("Задачи"))
+    }
+
+    private fun logout() {
+        tap("Кабинет")
+        tap("Выйти")
+        find(By.text("Войти"))
+    }
+
+    @Test fun taskLifecycle() {
+        launch()
+        login("admin")
+        val key = System.currentTimeMillis().toString().takeLast(8)
+        val title = "Макет $key"
+        tap("+  Создать")
+        fill("Название", title)
+        fill("Описание", "Проверить список")
+        tap("Выбрать исполнителя")
+        tap("Иван Воронов")
+        tap("Средний")
+        tap("Высокий")
+        fill("Теги через запятую", "Дизайн, ui$key")
+        tap("Создать задачу")
+        find(By.text("Начать работу"))
+        find(By.text("Иван Воронов"))
+        tap("Редактировать")
+        find(By.text("Редактирование"))
+        find(By.text("Иван Воронов").clazz(android.widget.Button::class.java)).click()
+        tap("Анна Орлова")
+        tap("Сохранить")
+        find(By.text("Начать работу"))
+        find(By.text("Анна Орлова"))
+        device.pressBack()
+        find(By.text("Кабинет"))
+        logout()
+        login("anna")
+        assertFalse(device.hasObject(By.text("+  Создать")))
+        tap("Приоритет")
+        tap("Высокий")
+        tap("Тег")
+        tap("#ui$key")
+        find(By.text("#ui$key").clazz(android.widget.Button::class.java))
+        tap(title)
+        find(By.text("Начать работу"))
+        assertFalse(device.hasObject(By.text("Редактировать")))
+        tap("Начать работу")
+        tap("Завершить задачу")
+        find(By.text("Кабинет"))
+        tap("История")
+        tap(title)
+        find(By.text("Дата завершения"))
+        assertFalse(device.hasObject(By.text("Завершить задачу")))
+        device.pressBack()
+        logout()
+    }
+
     @Test fun invalidCredentials() {
         launch()
         fill("Логин", "admin")
