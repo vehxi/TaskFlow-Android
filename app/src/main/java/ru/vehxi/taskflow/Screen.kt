@@ -48,6 +48,7 @@ abstract class Screen : Activity() {
     protected lateinit var root: LinearLayout
     protected lateinit var body: LinearLayout
     protected lateinit var scroll: ScrollView
+    private var primaryAction: Button? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -119,6 +120,17 @@ abstract class Screen : Activity() {
     protected fun dp(size: Int) = (size * resources.displayMetrics.density).roundToInt()
     protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     protected fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+
+    /** Основная кнопка остаётся над клавиатурой, пока содержимое прокручивается. */
+    protected fun setBottomAction(button: Button?) {
+        primaryAction?.let { root.removeView(it) }
+        primaryAction = button
+        if (button != null) {
+            root.addView(button, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(dp(20), dp(10), dp(20), dp(14))
+            })
+        }
+    }
 
     protected fun LinearLayout.place(child: View, top: Int = 0, weight: Float = 0f, left: Int = 0) {
         val width = when {

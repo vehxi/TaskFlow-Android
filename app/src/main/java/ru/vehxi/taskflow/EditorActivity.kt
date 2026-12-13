@@ -58,7 +58,7 @@ class EditorActivity : Screen() {
         tags = field("Теги через запятую", 340)
         tags.hint = "Например, сайт, дизайн"
         tags.setText(state?.getString("tags") ?: existing?.tags?.joinToString(", "))
-        body.place(action(if (id == null) "Создать задачу" else "Сохранить") { button ->
+        setBottomAction(action(if (id == null) "Создать задачу" else "Сохранить") { button ->
             val actor = user
             val name = titleField.text.toString().trim()
             if (name.isBlank()) {
@@ -77,7 +77,7 @@ class EditorActivity : Screen() {
                 if (id == null) startActivity(Intent(this, TaskActivity::class.java).putExtra("id", key))
                 finish()
             }
-        }, 26)
+        })
     }
 
     override fun onSaveInstanceState(out: Bundle) {

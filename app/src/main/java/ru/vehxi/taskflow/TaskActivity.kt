@@ -47,19 +47,22 @@ class TaskActivity : Screen() {
             detail("Приоритет", task.input.priority.label)
             detail("Теги", task.input.tags.joinToString("  ") { "#$it" }.ifEmpty { "Без тегов" })
             task.completedAt?.let { detail("Дата завершения", displayDate(it)) }
-            if (task.status == Status.DONE) return@load
+            if (task.status == Status.DONE) {
+                setBottomAction(null)
+                return@load
+            }
             val caption = if (task.status == Status.NEW) "Начать работу" else "Завершить задачу"
-            body.place(action(caption) { button ->
+            setBottomAction(action(caption) { button ->
                 load(button, { advance(actor, task) }) {
                     if (task.status == Status.ACTIVE) {
                         message("Задача перенесена в историю")
                         finish()
                     } else refresh()
                 }
-            }, 28)
+            })
             if (actor.admin) body.place(action("Редактировать", false) {
                 startActivity(Intent(this, EditorActivity::class.java).putExtra("id", id))
-            }, 10)
+            }, 24)
         }
     }
 
