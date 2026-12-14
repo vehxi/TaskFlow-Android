@@ -40,3 +40,16 @@ TaskFlow — трекер задач для Android на Kotlin. Админис�
 3. После нажатия **Завершить задачу** приложение сохраняет дату и переносит задачу во вкладку **История**.
 
 Фильтры работают вместе. Например, если выбрать **Высокий** и **#сайт**, в списке останутся только задачи с высоким приоритетом и этим тегом.
+
+## Сборка, тесты и документация
+
+В Android Studio откройте окно **Gradle** и выберите **Execute Gradle Task**. Для запуска из терминала перейдите в корень проекта и добавьте перед именем задачи `./gradlew` или `gradlew.bat` в Windows.
+
+| Задача Gradle | Результат |
+| --- | --- |
+| `:app:assembleDebug` | Отладочная сборка в `app/build/outputs/apk/debug/app-debug.apk` |
+| `:app:testDebugUnitTest` | [Модульные тесты](app/src/test/java/ru/vehxi/taskflow/ModelTest.kt) статусов, тегов и ограничений полей |
+| `:app:connectedDebugAndroidTest` | [Тесты на устройстве](app/src/androidTest/java/ru/vehxi/taskflow/TaskFlowTest.kt) для проверки входа, прав доступа, фильтрации и полного цикла задачи |
+| `:app:dokkaGeneratePublicationHtml` | Документация Kotlin в `app/build/dokka/html/index.html` |
+
+Для тестов на устройстве запустите эмулятор и разблокируйте экран. Тесты создают и завершают задачи в локальной базе приложения.
