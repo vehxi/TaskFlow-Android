@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.TaskFlow" parent="TaskFlowBase">
+        <item name="android:navigationBarColor">#FAFAFA</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

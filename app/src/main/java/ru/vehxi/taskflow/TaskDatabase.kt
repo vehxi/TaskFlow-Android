@@ -6,11 +6,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.LocalDate
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /** Локальная база одного устройства. Все обращения выполняются вне потока интерфейса. */
-class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", null, 1) {
+class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -26,6 +27,8 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
             priority TEXT NOT NULL CHECK(priority IN ('HIGH','NORMAL','LOW')),
             status TEXT NOT NULL DEFAULT 'NEW' CHECK(status IN ('NEW','ACTIVE','DONE')),
             completed_at INTEGER,
+            start_date TEXT,
+            deadline TEXT CHECK(deadline >= start_date),
             CHECK ((status = 'DONE') = (completed_at IS NOT NULL))
         )""")
         db.execSQL("""CREATE TABLE task_tags (
@@ -36,7 +39,11 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Нет миграции с версии $oldVersion на $newVersion")
+        // У старых задач нет плановых дат. Не подменяем их датой обновления.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE tasks ADD COLUMN start_date TEXT")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN deadline TEXT CHECK(deadline >= start_date)")
+        }
     }
 
     private fun hash(password: String, salt: ByteArray): ByteArray {
@@ -119,7 +126,7 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
             }
         }
         val sql = """SELECT t.id,t.title,t.description,t.priority,t.assignee_id,
-            u.name,t.status,t.completed_at,group_concat(g.tag, ',')
+            u.name,t.status,t.completed_at,group_concat(g.tag, ','),t.start_date,t.deadline
             FROM tasks t JOIN users u ON u.id=t.assignee_id
             LEFT JOIN task_tags g ON g.task_id=t.id
             WHERE ${where.joinToString(" AND ")} GROUP BY t.id
@@ -127,7 +134,8 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
         return readableDatabase.rawQuery(sql, args.toTypedArray()).use { rows -> buildList {
             while (rows.moveToNext()) {
                 val fields = TaskInput(rows.getString(1), rows.getString(2), Priority.valueOf(rows.getString(3)),
-                    rows.getLong(4), parseTags(rows.getString(8).orEmpty()))
+                    rows.getLong(4), parseTags(rows.getString(8).orEmpty()),
+                    rows.getString(9)?.let(LocalDate::parse), rows.getString(10)?.let(LocalDate::parse))
                 add(Task(rows.getLong(0), fields, rows.getString(5), Status.valueOf(rows.getString(6)),
                     if (rows.isNull(7)) null else rows.getLong(7)))
             }
@@ -145,6 +153,8 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
         it.put("description", description.trim())
         it.put("priority", priority.name)
         it.put("assignee_id", assigneeId)
+        it.put("start_date", startDate?.toString())
+        it.put("deadline", deadline?.toString())
     }
 
     private fun writeTags(db: SQLiteDatabase, id: Long, tags: List<String>) {
@@ -175,20 +185,17 @@ class TaskDatabase(context: Context) : SQLiteOpenHelper(context, "taskflow.db", 
         }
     }
 
-    /** Условие UPDATE защищает от повторного нажатия и изменения чужой задачи. */
+    /** Только текущий исполнитель может начать или завершить задачу. */
     fun advance(user: User, task: Task) {
+        require(!user.admin) { "Статус меняет только назначенный исполнитель" }
         val next = requireNotNull(task.status.next()) { "Задача уже завершена" }
         val values = ContentValues().apply {
             put("status", next.name)
             if (next == Status.DONE) put("completed_at", System.currentTimeMillis())
         }
-        val args = mutableListOf(task.id.toString(), task.status.name)
-        var where = "id=? AND status=?"
-        if (!user.admin) {
-            where += " AND assignee_id=?"
-            args += user.id.toString()
-        }
-        require(writableDatabase.update("tasks", values, where, args.toTypedArray()) == 1) {
+        // Сверяем назначение и статус в самом UPDATE на случай изменения открытой карточки.
+        val args = arrayOf(task.id.toString(), task.status.name, user.id.toString())
+        require(writableDatabase.update("tasks", values, "id=? AND status=? AND assignee_id=?", args) == 1) {
             "Не удалось изменить статус. Откройте задачу заново."
         }
     }

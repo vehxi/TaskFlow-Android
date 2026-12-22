@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -44,6 +45,9 @@ abstract class Screen : Activity() {
     protected val muted = Color.rgb(95, 96, 99)
     protected val line = Color.rgb(222, 222, 222)
     protected val soft = Color.rgb(238, 238, 238)
+    protected val overdueInk = Color.rgb(153, 41, 50)
+    protected val overdueFill = Color.rgb(255, 242, 242)
+    protected val overdueLine = Color.rgb(234, 173, 176)
     private val scope = MainScope()
     protected lateinit var root: LinearLayout
     protected lateinit var body: LinearLayout
@@ -75,7 +79,8 @@ abstract class Screen : Activity() {
         }
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val frame = android.widget.FrameLayout(this)
-        val width = if (resources.configuration.screenWidthDp > 660) dp(660) else MATCH
+        val maxWidth = if (this is LoginActivity) 480 else 660
+        val width = if (resources.configuration.screenWidthDp > maxWidth) dp(maxWidth) else MATCH
         frame.addView(root, android.widget.FrameLayout.LayoutParams(width, MATCH, Gravity.CENTER_HORIZONTAL))
         setContentView(frame)
         setup(state)
@@ -99,9 +104,11 @@ abstract class Screen : Activity() {
     protected fun message(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     /** Кнопка блокируется на время операции, результат возвращается в основной поток. */
-    protected fun <T> load(button: View? = null, query: TaskDatabase.() -> T, show: (T) -> Unit): Job =
+    protected fun <T> load(button: Button? = null, query: TaskDatabase.() -> T, show: (T) -> Unit): Job =
         scope.launch {
+            val caption = button?.text
             button?.isEnabled = false
+            button?.text = "Подождите…"
             try {
                 val result = withContext(Dispatchers.IO) { app.db.query() }
                 show(result)
@@ -113,6 +120,7 @@ abstract class Screen : Activity() {
                 android.util.Log.e("TaskFlow", "Ошибка SQLite", error)
                 message("Не удалось выполнить запрос. Повторите попытку.")
             } finally {
+                button?.text = caption
                 button?.isEnabled = true
             }
         }
@@ -203,7 +211,7 @@ abstract class Screen : Activity() {
         body.place(row().apply { place(b) })
     }
 
-    protected fun field(title: String, limit: Int, lines: Int = 1): EditText {
+    protected fun field(title: String, limit: Int, lines: Int = 1, trailing: View? = null): EditText {
         body.place(label(title, 14, true), 18)
         return EditText(this).apply {
             contentDescription = title
@@ -224,7 +232,16 @@ abstract class Screen : Activity() {
             setOnFocusChangeListener { _, focused ->
                 background = panel(border = Color.GRAY).apply { if (focused) setStroke(dp(2), ink) }
             }
-            body.place(this, 7)
+            if (trailing == null) {
+                body.place(this, 7)
+            } else {
+                setPaddingRelative(dp(13), dp(13), dp(54), dp(13))
+                val frame = FrameLayout(context)
+                frame.addView(this, MATCH, WRAP)
+                frame.addView(trailing, FrameLayout.LayoutParams(dp(48), dp(48),
+                    Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(2) })
+                body.place(frame, 7)
+            }
         }
     }
 

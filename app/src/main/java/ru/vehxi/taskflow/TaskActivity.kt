@@ -45,10 +45,25 @@ class TaskActivity : Screen() {
             }
             detail("Исполнитель", task.assignee)
             detail("Приоритет", task.input.priority.label)
+            detail("Дата начала", task.input.startDate?.display() ?: "Не указана")
+            if (task.isOverdue()) {
+                body.place(label("Просрочена · дедлайн ${task.input.deadline?.display()}", 15, true, overdueInk).apply {
+                    background = panel(overdueFill, overdueLine)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }, 19)
+            } else {
+                detail("Дедлайн", task.input.deadline?.display() ?: "Не указан")
+            }
             detail("Теги", task.input.tags.joinToString("  ") { "#$it" }.ifEmpty { "Без тегов" })
             task.completedAt?.let { detail("Дата завершения", displayDate(it)) }
             if (task.status == Status.DONE) {
                 setBottomAction(null)
+                return@load
+            }
+            if (actor.admin) {
+                setBottomAction(action("Редактировать") {
+                    startActivity(Intent(this, EditorActivity::class.java).putExtra("id", id))
+                })
                 return@load
             }
             val caption = if (task.status == Status.NEW) "Начать работу" else "Завершить задачу"
@@ -60,9 +75,6 @@ class TaskActivity : Screen() {
                     } else refresh()
                 }
             })
-            if (actor.admin) body.place(action("Редактировать", false) {
-                startActivity(Intent(this, EditorActivity::class.java).putExtra("id", id))
-            }, 24)
         }
     }
 
